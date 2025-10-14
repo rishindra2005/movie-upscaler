@@ -14,6 +14,11 @@ import numpy as np
 from os import path as osp
 from collections import OrderedDict
 from torch.utils.data import DataLoader
+try:
+    from tqdm import tqdm
+except Exception:
+    def tqdm(x, **kwargs):
+        return x
 
 from models.network_vrt import VRT as net
 from utils import utils_image as util
@@ -42,6 +47,11 @@ def main():
     model = prepare_model_dataset(args)
     model.eval()
     model = model.to(device)
+    print('=== VRT Inference Start ===')
+    print(f'Device: {device}')
+    print(f'Task: {args.task}')
+    print(f'Tiling (t,h,w): {args.tile} | Overlap: {args.tile_overlap}')
+    print(f'Nonblind denoising: {getattr(args, "nonblind_denoising", False)}')
     if 'vimeo' in args.folder_lq.lower():
         if 'videofi' in args.task:
             test_set = VideoTestVimeo90KDataset({'dataroot_gt':args.folder_gt, 'dataroot_lq':args.folder_gt,
@@ -79,7 +89,7 @@ def main():
 
     assert len(test_loader) != 0, f'No dataset found at {args.folder_lq}'
 
-    for idx, batch in enumerate(test_loader):
+    for idx, batch in enumerate(tqdm(test_loader, desc='Sequences', ncols=80)):
         lq = batch['L'].to(device)
         folder = batch['folder']
         gt = batch['H'] if 'H' in batch else None
@@ -101,7 +111,7 @@ def main():
         test_results_folder['psnr_y'] = []
         test_results_folder['ssim_y'] = []
 
-        for i in range(output.shape[1]):
+        for i in tqdm(range(output.shape[1]), desc=f'Save {folder[0]}', ncols=80):
             # save image
             img = output[:, i, ...].data.squeeze().float().cpu().clamp_(0, 1).numpy()
             if img.ndim == 3:
@@ -245,6 +255,7 @@ def prepare_model_dataset(args):
 
     pretrained_model = torch.load(model_path)
     model.load_state_dict(pretrained_model['params'] if 'params' in pretrained_model.keys() else pretrained_model, strict=True)
+    print('Model weights loaded.')
 
     # download datasets
     if os.path.exists(f'{args.folder_lq}'):
@@ -281,7 +292,7 @@ def test_video(lq, model, args):
             E = torch.zeros(b, d, c, h*sf, w*sf)
             W = torch.zeros(b, d, 1, 1, 1)
 
-            for d_idx in d_idx_list:
+            for d_idx in tqdm(d_idx_list, desc='Temporal clips', ncols=80):
                 lq_clip = lq[:, d_idx:d_idx+num_frame_testing, ...]
                 out_clip = test_clip(lq_clip, model, args)
                 out_clip_mask = torch.ones((b, min(num_frame_testing, d), 1, 1, 1))
@@ -298,6 +309,7 @@ def test_video(lq, model, args):
                 W[:, d_idx:d_idx+num_frame_testing, ...].add_(out_clip_mask)
             output = E.div_(W)
         else:
+            print('Temporal: testing as one clip')
             # test as one clip (the whole video) if you have enough memory
             window_size = args.window_size
             d_old = lq.size(1)
@@ -331,6 +343,8 @@ def test_clip(lq, model, args):
         E = torch.zeros(b, d, c, h*sf, w*sf)
         W = torch.zeros_like(E)
 
+        total_patches = len(h_idx_list) * len(w_idx_list)
+        pbar = tqdm(total=total_patches, desc='Patches', ncols=80)
         for h_idx in h_idx_list:
             for w_idx in w_idx_list:
                 in_patch = lq[..., h_idx:h_idx+size_patch_testing, w_idx:w_idx+size_patch_testing]
@@ -354,9 +368,15 @@ def test_clip(lq, model, args):
 
                 E[..., h_idx*sf:(h_idx+size_patch_testing)*sf, w_idx*sf:(w_idx+size_patch_testing)*sf].add_(out_patch)
                 W[..., h_idx*sf:(h_idx+size_patch_testing)*sf, w_idx*sf:(w_idx+size_patch_testing)*sf].add_(out_patch_mask)
+                pbar.update(1)
+        try:
+            pbar.close()
+        except Exception:
+            pass
         output = E.div_(W)
 
     else:
+        print('Spatial: testing as whole frame')
         _, _, _, h_old, w_old = lq.size()
         h_pad = (window_size[1] - h_old % window_size[1]) % window_size[1]
         w_pad = (window_size[2] - w_old % window_size[2]) % window_size[2]

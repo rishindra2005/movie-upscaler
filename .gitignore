@@ -1,0 +1,85 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.cache/
+.ipynb_checkpoints/
+
+# Editors/IDE
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Coverage
+.coverage
+coverage.xml
+htmlcov/
+
+# Logs
+logs/
+*.log
+
+# Outputs/experiments
+outputs/
+results/
+runs/
+wandb/
+lightning_logs/
+checkpoints/
+weights/
+experiments/
+
+# Datasets and large local data (keep meta info tracked)
+data/**/*
+!data/meta_info/**
+datasets/
+work/
+# Video and large media (keep assets tracked)
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+!assets/**
+
+# Model files
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# Archives
+*.zip
+*.tar
+*.tar.gz
+*.7z
+
+# Temp files
+*.tmp
+*.bak
+*.swp
+*.swo
+
+# Python version file
+.python-version
