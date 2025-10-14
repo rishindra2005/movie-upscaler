@@ -55,6 +55,11 @@ data/**/*
 !data/meta_info/**
 datasets/
 work/
+
+# Keep empty testsets folder (track only placeholder)
+testsets/**
+!testsets/.gitkeep
+
 # Video and large media (keep assets tracked)
 *.mp4
 *.avi
